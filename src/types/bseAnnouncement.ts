@@ -15,6 +15,10 @@ export type BseAnnouncement = {
   DescriptorID: string
   ATTACHMENTURL: string
   Tradedate: string
+  /** Client-only: epoch ms when this record's API response was received (before JSON parse). */
+  apiResponseAt?: number
+  /** Client-only: epoch ms when this record was committed to UI state for display. */
+  uiDisplayAt?: number
 }
 
 /** Optional BSE request time filters sent from the frontend. */

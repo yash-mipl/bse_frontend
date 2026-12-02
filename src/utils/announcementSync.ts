@@ -87,12 +87,26 @@ export type SyncAnnouncementsResult = {
   hasChanges: boolean
 }
 
+/** Strip client-only timing fields so sync equality ignores API/UI display stamps. */
+function toComparableRecord(record: BseAnnouncement): Omit<
+  BseAnnouncement,
+  'apiResponseAt' | 'uiDisplayAt'
+> {
+  const { apiResponseAt: _apiResponseAt, uiDisplayAt: _uiDisplayAt, ...rest } = record
+  return rest
+}
+
 function recordsSnapshotEqual(a: BseAnnouncement[], b: BseAnnouncement[]): boolean {
   if (a.length !== b.length) return false
 
   for (let index = 0; index < a.length; index += 1) {
     if (getAnnouncementKey(a[index]) !== getAnnouncementKey(b[index])) return false
-    if (JSON.stringify(a[index]) !== JSON.stringify(b[index])) return false
+    if (
+      JSON.stringify(toComparableRecord(a[index])) !==
+      JSON.stringify(toComparableRecord(b[index]))
+    ) {
+      return false
+    }
   }
 
   return true

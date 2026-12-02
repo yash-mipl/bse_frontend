@@ -14,6 +14,7 @@ import {
 } from '@/utils/announcementStorage'
 import {
   filterAnnouncementsByScripRange,
+  getAnnouncementKey,
   sortAnnouncementsDesc,
   syncAnnouncements,
 } from '@/utils/announcementSync'
@@ -92,7 +93,7 @@ export function useBseAnnouncements(): UseBseAnnouncementsResult {
   )
 
   const applySyncResult = useCallback(
-    (apiRecords: BseAnnouncement[]) => {
+    (apiRecords: BseAnnouncement[], apiResponseAt: number) => {
       const { records, newKeys, hasChanges } = syncAnnouncements(
         announcementsRef.current,
         apiRecords,
@@ -104,9 +105,21 @@ export function useBseAnnouncements(): UseBseAnnouncementsResult {
       handleNewAnnouncementsRef.current(records, newKeys)
 
       if (hasChanges) {
-        announcementsRef.current = records
-        setAnnouncements(records)
-        saveAnnouncementsToStorage(records)
+        // Capture UI display time at the moment data is committed for display
+        // (React state-update time — not browser paint time).
+        const uiDisplayAt = Date.now()
+        const apiKeySet = new Set(
+          filterAnnouncementsByScripRange(apiRecords).map(getAnnouncementKey),
+        )
+        const stampedRecords = records.map((record) =>
+          apiKeySet.has(getAnnouncementKey(record))
+            ? { ...record, apiResponseAt, uiDisplayAt }
+            : record,
+        )
+
+        announcementsRef.current = stampedRecords
+        setAnnouncements(stampedRecords)
+        saveAnnouncementsToStorage(stampedRecords)
         applyHighlight(newKeys)
       }
 
@@ -151,14 +164,14 @@ export function useBseAnnouncements(): UseBseAnnouncementsResult {
     try {
       // Cold start / empty list: one backend request with minute fallbacks.
       // Steady polling: current minute only (backend short cache ≈ instant).
-      const apiRecords = await fetchBseAnnouncements({
+      const { records: apiRecords, apiResponseAt } = await fetchBseAnnouncements({
         signal: controller.signal,
         allowMinuteFallback: !hasFetchedOnceRef.current,
       })
 
       if (!isMountedRef.current || abortControllerRef.current !== controller) return false
 
-      applySyncResult(apiRecords)
+      applySyncResult(apiRecords, apiResponseAt)
       setLastUpdated(new Date())
       setInitialError(null)
       hasFetchedOnceRef.current = true

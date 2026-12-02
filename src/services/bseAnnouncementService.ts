@@ -14,17 +14,30 @@ type BseAnnouncementsApiResponse = {
   }
 }
 
+export type FetchBseAnnouncementsResult = {
+  records: BseAnnouncement[]
+  /** Epoch ms captured when the HTTP response arrived, before JSON parsing. */
+  apiResponseAt: number
+}
+
 /** Minutes the backend may walk back when the live snapshot is empty (cold start only). */
 const COLD_START_FALLBACK_MINUTES = 5
 
 async function fetchOnce(
   timeFilters: BseTimeFilters & { fallbackMinutes?: number },
   signal?: AbortSignal,
-): Promise<BseAnnouncement[]> {
+): Promise<FetchBseAnnouncementsResult> {
+  let apiResponseAt = 0
+
   const response = await api.post<BseAnnouncementsApiResponse>(
     '/bse/corporate-announcements',
     timeFilters,
-    { signal },
+    {
+      signal,
+      onResponseReceived: (receivedAtMs) => {
+        apiResponseAt = receivedAtMs
+      },
+    },
   )
 
   if (!response.success || !Array.isArray(response.data)) {
@@ -40,7 +53,10 @@ async function fetchOnce(
     )
   }
 
-  return response.data
+  return {
+    records: response.data,
+    apiResponseAt: apiResponseAt || Date.now(),
+  }
 }
 
 /**
@@ -55,7 +71,7 @@ export async function fetchBseAnnouncements(
     /** When true, backend may walk back up to 5 minutes if live snapshot is empty. */
     allowMinuteFallback?: boolean
   } = {},
-): Promise<BseAnnouncement[]> {
+): Promise<FetchBseAnnouncementsResult> {
   const { signal, timeFilters, allowMinuteFallback = false } = options
 
   try {

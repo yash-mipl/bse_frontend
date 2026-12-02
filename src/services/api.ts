@@ -3,10 +3,12 @@ import type { ApiError } from '@/types'
 
 type RequestOptions = Omit<RequestInit, 'body'> & {
   body?: unknown
+  /** Fired immediately after the HTTP response arrives, before JSON body parsing. */
+  onResponseReceived?: (receivedAtMs: number) => void
 }
 
 async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const { body, headers, ...rest } = options
+  const { body, headers, onResponseReceived, ...rest } = options
 
   const response = await fetch(`${env.apiBaseUrl}${endpoint}`, {
     headers: {
@@ -16,6 +18,9 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     body: body !== undefined ? JSON.stringify(body) : undefined,
     ...rest,
   })
+
+  // Capture as soon as the response is received, before any body/JSON processing.
+  onResponseReceived?.(Date.now())
 
   if (!response.ok) {
     const error: ApiError = {

@@ -4,27 +4,31 @@ const columns = [
   'w-16',
   'w-36',
   'w-24',
+  'w-28',
+  'w-28',
   'w-48',
   'w-28',
   'w-24',
-  'w-20',
+  // 'w-20', // Action column temporarily hidden
 ] as const
 
 export function AnnouncementsTableSkeleton() {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="min-w-[1100px] w-full border-collapse">
+        <table className="min-w-[1300px] w-full border-collapse">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50">
               {[
                 'Scrip Code',
                 'Company',
                 'Date & Time',
+                'API Response Date & Time',
+                'UI Display Date & Time',
                 'Headline',
                 'Descriptor',
                 'View PDF',
-                'Action',
+                // 'Action', // temporarily hidden
               ].map((label) => (
                 <th
                   key={label}

@@ -1,22 +1,7 @@
 import type { BseTimeFilters } from '@/types/bseAnnouncement'
 
-const MONTH_NAMES = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-] as const
-
 const BSE_DT_TM_PATTERN =
-  /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})\s*(AM|PM)$/i
+  /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?\s*(AM|PM)$/i
 
 export type FormattedDateTime = {
   date: string
@@ -95,7 +80,7 @@ export function inputValuesToBseFilters(date: string, time: string): BseTimeFilt
   }
 }
 
-/** Parse BSE DT_TM string without timezone conversion. */
+/** Parse BSE DT_TM string without timezone conversion. Display: YYYY-MM-DD / HH:mm:ss.SSS. */
 export function formatBseDateTime(dtTm: string): FormattedDateTime {
   const trimmed = dtTm.trim()
   const match = trimmed.match(BSE_DT_TM_PATTERN)
@@ -104,14 +89,31 @@ export function formatBseDateTime(dtTm: string): FormattedDateTime {
     return { date: trimmed, time: '' }
   }
 
-  const [, monthStr, dayStr, yearStr, hourStr, minuteStr, secondStr, ampmStr] = match
-  const monthIndex = Number.parseInt(monthStr, 10) - 1
-  const day = Number.parseInt(dayStr, 10)
-  const monthName = MONTH_NAMES[monthIndex] ?? monthStr
+  const [, monthStr, dayStr, yearStr, hourStr, minuteStr, secondStr, msStr, ampmStr] =
+    match
+  const pad = (value: number, length = 2) => String(value).padStart(length, '0')
+
+  let hour = Number.parseInt(hourStr, 10)
+  const period = ampmStr.toUpperCase()
+  if (period === 'PM' && hour !== 12) hour += 12
+  if (period === 'AM' && hour === 12) hour = 0
+
+  const milliseconds = msStr ? msStr.padEnd(3, '0').slice(0, 3) : '000'
 
   return {
-    date: `${day} ${monthName} ${yearStr}`,
-    time: `${hourStr}:${minuteStr}:${secondStr} ${ampmStr.toUpperCase()}`,
+    date: `${yearStr}-${pad(Number.parseInt(monthStr, 10))}-${pad(Number.parseInt(dayStr, 10))}`,
+    time: `${pad(hour)}:${minuteStr}:${secondStr}.${milliseconds}`,
+  }
+}
+
+/** Format a client-captured epoch ms value as YYYY-MM-DD / HH:mm:ss.SSS (local timezone). */
+export function formatAppDateTime(epochMs: number): FormattedDateTime {
+  const date = new Date(epochMs)
+  const pad = (value: number, length = 2) => String(value).padStart(length, '0')
+
+  return {
+    date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    time: `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`,
   }
 }
 

@@ -6,6 +6,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import type { BseAnnouncement } from "@/types/bseAnnouncement";
 import { getAnnouncementKey } from "@/utils/announcementSync";
 import {
+  formatAppDateTime,
   formatBseDateTime,
   truncateWords,
 } from "@/utils/bseAnnouncement";
@@ -34,6 +35,23 @@ const stickyActionHeaderClass =
 
 const stickyActionCellClass =
   "sticky right-0 z-10 bg-white px-4 py-3 shadow-[-4px_0_8px_-4px_rgba(15,23,42,0.08)] group-hover:bg-slate-50";
+
+function TimestampCell({ epochMs }: { epochMs?: number }) {
+  if (epochMs === undefined) {
+    return (
+      <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-400">—</td>
+    );
+  }
+
+  const { date, time } = formatAppDateTime(epochMs);
+
+  return (
+    <td className="whitespace-nowrap px-4 py-3 text-sm">
+      <div className="font-medium text-slate-800">{date}</div>
+      <div className="text-xs text-slate-500">{time}</div>
+    </td>
+  );
+}
 
 export function AnnouncementsTable({
   announcements,
@@ -71,7 +89,7 @@ export function AnnouncementsTable({
     <>
       <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="min-h-0 flex-1 overflow-auto">
-          <table className="min-w-[1100px] w-full border-collapse">
+          <table className="min-w-[1300px] w-full border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50">
                 <th className="sticky top-0 z-20 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -83,6 +101,12 @@ export function AnnouncementsTable({
                 <th className="sticky top-0 z-20 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Date &amp; Time
                 </th>
+                <th className="sticky top-0 z-20 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  API Response Date &amp; Time
+                </th>
+                <th className="sticky top-0 z-20 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  UI Display Date &amp; Time
+                </th>
                 <th className="sticky top-0 z-20 min-w-[260px] bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Headline
                 </th>
@@ -92,7 +116,9 @@ export function AnnouncementsTable({
                 <th className="sticky top-0 z-20 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                   View PDF
                 </th>
+                {/* Action column temporarily hidden — restore by uncommenting.
                 <th className={stickyActionHeaderClass}>Action</th>
+                */}
               </tr>
             </thead>
             <tbody>
@@ -133,6 +159,8 @@ export function AnnouncementsTable({
                         <div className="text-xs text-slate-500">{time}</div>
                       )}
                     </td>
+                    <TimestampCell epochMs={record.apiResponseAt} />
+                    <TimestampCell epochMs={record.uiDisplayAt} />
                     <td className="min-w-[260px] max-w-sm px-4 py-3 text-sm text-slate-700">
                       {isTruncated ? (
                         <HeadlineTooltip headline={record.HeadLine}>
@@ -159,6 +187,7 @@ export function AnnouncementsTable({
                         "—"
                       )}
                     </td>
+                    {/* Action column temporarily hidden — restore by uncommenting.
                     <td
                       className={`${stickyActionCellClass} ${isNew ? "bg-emerald-50/80 group-hover:bg-emerald-50" : ""}`}
                     >
@@ -181,6 +210,7 @@ export function AnnouncementsTable({
                         )}
                       </button>
                     </td>
+                    */}
                   </tr>
                 );
               })}
