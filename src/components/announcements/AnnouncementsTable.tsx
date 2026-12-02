@@ -1,8 +1,4 @@
-import { useState } from "react";
-
-import { AnalyzeModal } from "@/components/announcements/AnalyzeModal";
 import { HeadlineTooltip } from "@/components/announcements/HeadlineTooltip";
-import { Spinner } from "@/components/ui/Spinner";
 import type { BseAnnouncement } from "@/types/bseAnnouncement";
 import { getAnnouncementKey } from "@/utils/announcementSync";
 import {
@@ -11,10 +7,10 @@ import {
   truncateWords,
 } from "@/utils/bseAnnouncement";
 
-type AnnouncementsTableProps = {
-  announcements: BseAnnouncement[];
-  newRecordKeys?: Set<string>;
-};
+/* Action column helpers temporarily unused — restore with Action column.
+import { useState } from "react";
+import { AnalyzeModal } from "@/components/announcements/AnalyzeModal";
+import { Spinner } from "@/components/ui/Spinner";
 
 function AnalyzeIcon() {
   return (
@@ -35,6 +31,12 @@ const stickyActionHeaderClass =
 
 const stickyActionCellClass =
   "sticky right-0 z-10 bg-white px-4 py-3 shadow-[-4px_0_8px_-4px_rgba(15,23,42,0.08)] group-hover:bg-slate-50";
+*/
+
+type AnnouncementsTableProps = {
+  announcements: BseAnnouncement[];
+  newRecordKeys?: Set<string>;
+};
 
 function TimestampCell({ epochMs }: { epochMs?: number }) {
   if (epochMs === undefined) {
@@ -57,6 +59,7 @@ export function AnnouncementsTable({
   announcements,
   newRecordKeys = new Set(),
 }: AnnouncementsTableProps) {
+  /* Action/Analyze temporarily unused — restore with Action column.
   const [selectedRecord, setSelectedRecord] = useState<BseAnnouncement | null>(
     null,
   );
@@ -71,6 +74,7 @@ export function AnnouncementsTable({
     setSelectedRecord(null);
     setAnalyzingKey(null);
   };
+  */
 
   if (announcements.length === 0) {
     return (
@@ -219,7 +223,9 @@ export function AnnouncementsTable({
         </div>
       </div>
 
+      {/* Action/Analyze temporarily unused — restore with Action column.
       <AnalyzeModal record={selectedRecord} onClose={handleCloseModal} />
+      */}
     </>
   );
 }
