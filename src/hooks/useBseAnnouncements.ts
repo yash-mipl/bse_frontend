@@ -48,6 +48,8 @@ export function useBseAnnouncements(): UseBseAnnouncementsResult {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [newRecordKeys, setNewRecordKeys] = useState<Set<string>>(new Set())
   const [initialError, setInitialError] = useState<string | null>(null)
+  /** Bumps when announcement data is committed so we can stamp uiDisplayAt after paint. */
+  const [displayStampVersion, setDisplayStampVersion] = useState(0)
 
   const { handleNewAnnouncements } = useAutoOpenMatchingPdfs()
 
@@ -60,6 +62,8 @@ export function useBseAnnouncements(): UseBseAnnouncementsResult {
   const pollTimeoutRef = useRef<number | null>(null)
   const highlightTimeoutRef = useRef<number | null>(null)
   const hasFetchedOnceRef = useRef(false)
+  /** Keys from the latest data update still waiting for a post-paint uiDisplayAt stamp. */
+  const pendingUiDisplayKeysRef = useRef<Set<string> | null>(null)
 
   announcementsRef.current = announcements
 
@@ -105,21 +109,22 @@ export function useBseAnnouncements(): UseBseAnnouncementsResult {
       handleNewAnnouncementsRef.current(records, newKeys)
 
       if (hasChanges) {
-        // Capture UI display time at the moment data is committed for display
-        // (React state-update time — not browser paint time).
-        const uiDisplayAt = Date.now()
+        // Stamp only apiResponseAt here. uiDisplayAt is captured after the table
+        // has rendered (useEffect + double requestAnimationFrame below).
         const apiKeySet = new Set(
           filterAnnouncementsByScripRange(apiRecords).map(getAnnouncementKey),
         )
-        const stampedRecords = records.map((record) =>
-          apiKeySet.has(getAnnouncementKey(record))
-            ? { ...record, apiResponseAt, uiDisplayAt }
-            : record,
-        )
+        const stampedRecords = records.map((record) => {
+          if (!apiKeySet.has(getAnnouncementKey(record))) return record
+          const { uiDisplayAt: _omitUiDisplayAt, ...rest } = record
+          return { ...rest, apiResponseAt }
+        })
 
+        pendingUiDisplayKeysRef.current = apiKeySet
         announcementsRef.current = stampedRecords
         setAnnouncements(stampedRecords)
         saveAnnouncementsToStorage(stampedRecords)
+        setDisplayStampVersion((version) => version + 1)
         applyHighlight(newKeys)
       }
 
@@ -127,6 +132,47 @@ export function useBseAnnouncements(): UseBseAnnouncementsResult {
     },
     [applyHighlight],
   )
+
+  // After updated announcement rows are committed and painted, capture uiDisplayAt.
+  // useEffect runs after React commit/paint; double rAF aligns closer to the frame
+  // where the updated table content is actually on screen.
+  useEffect(() => {
+    if (displayStampVersion === 0) return
+
+    const pendingKeys = pendingUiDisplayKeysRef.current
+    if (!pendingKeys || pendingKeys.size === 0) return
+
+    let cancelled = false
+    let outerRafId = 0
+    let innerRafId = 0
+
+    outerRafId = window.requestAnimationFrame(() => {
+      innerRafId = window.requestAnimationFrame(() => {
+        if (cancelled || !isMountedRef.current) return
+        if (pendingUiDisplayKeysRef.current !== pendingKeys) return
+
+        const uiDisplayAt = Date.now()
+        pendingUiDisplayKeysRef.current = null
+
+        setAnnouncements((previous) => {
+          const next = previous.map((record) =>
+            pendingKeys.has(getAnnouncementKey(record))
+              ? { ...record, uiDisplayAt }
+              : record,
+          )
+          announcementsRef.current = next
+          saveAnnouncementsToStorage(next)
+          return next
+        })
+      })
+    })
+
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(outerRafId)
+      window.cancelAnimationFrame(innerRafId)
+    }
+  }, [displayStampVersion])
 
   const scheduleNextPoll = useCallback(
     (delay: number = POLL_INTERVAL_MS) => {
